@@ -75,11 +75,12 @@ from .m02_c_channel_singulator.drive.assembly import bowl_part_at
 from .m02_c_channel_singulator.params import LINER_SEAM_PHASE_DEG
 from .m02_c_channel_singulator.seams import SEAM_TOOL_MARGIN, sector_index
 from .m02_c_channel_singulator.stator.assembly import STATOR_PARTS, exit_splits_wall
-from .m02_chain.assembly import build_chain
-from .m02_chain.params import BRACE_COLS, FOOT_BOLT_COL, PROP_POST, STAGES
+from .m02_chain.assembly import FOOT_SCREW_D, build_chain
+from .m02_chain.params import BRACE_COLS, FOOT_BOLT_COL, FOOT_SCREW_COL, PROP_POST, STAGES
 from .m03_scanner.assembly import build_m03
 from .m03_scanner.params import PLATFORM_ACRYLIC_SIZE, TURRET_ARM_R
 from .m05_diverter.assembly import DECK_BOLT_D, DECK_BOLT_HOLE_D, build_m05
+from .m05_diverter.outer_vertex_bracket.assembly import BOLT_HOLE_D as OUTER_BRACKET_BOLT_HOLE_D
 
 # m05 at world identity — its local frame IS the world frame.
 _M05_POSE = Location()
@@ -555,7 +556,7 @@ def build_top(schema: str = DEFAULT_SCHEMA) -> Assembly:
         min_mm=1.0,
         name="brace_foot_5_clears_vertex_bracket_5",
     )
-    a = _with_foot_bolt(a)
+    a = _with_foot_screw(_with_foot_bolt(a))
     return _with_load_delivery(_with_on_deck(_with_service_access(_with_seam_bolt_access(_with_arc_screw_access(a)))))
 
 
@@ -590,6 +591,46 @@ def _with_foot_bolt(a: Assembly) -> Assembly:
         head,
         name=f"foot_bolt_{FOOT_BOLT_COL}_head_clear_of_m03",
         min_mm=DECK_EDGE_MARGIN,
+    )
+
+
+def _with_foot_screw(a: Assembly) -> Assembly:
+    """V_5's foot screw (the chain's) comes up from under m05's top-cap
+    bracket arm: its washer bears on the arm's underside, and its shank
+    centres in the arm's hole and in the deck's clearance hole
+    (each constructed at the hole's radial clearance, bounded both
+    ways) — the claims that catch drift in the chain's mirrors of the
+    hole's position and the arm's thickness. Its driver corridor, which
+    is also the screw's way in, is held clear of the whole machine but
+    the screw itself (the corridor starts on its head)."""
+    col = FOOT_SCREW_COL
+    screw = f"m02_chain.gantry.foot_screw_{col}"
+    bracket = f"m05.top_cap.outer_vertex_bracket_{col}"
+    a = a.assert_clear_of(  # pyright: ignore[reportUnknownMemberType]  # cad-khana types the keep-out as Shape[Unknown]
+        ["m05", "m03", "m02_chain"],
+        f"{screw}_driver",
+        name=f"foot_screw_{col}_driver",
+        excluding=[screw],
+        min_mm=ARC_SCREW_ACCESS_MARGIN,
+    )
+    return (
+        a.assert_tangent_contact(
+            f"m02_chain.gantry.foot_screw_washer_{col}", bracket, name=f"foot_screw_{col}_washer_on_arm"
+        )
+        .assert_distance(
+            screw,
+            bracket,
+            min_mm=(OUTER_BRACKET_BOLT_HOLE_D - FOOT_SCREW_D) / 2.0,
+            max_mm=(OUTER_BRACKET_BOLT_HOLE_D - FOOT_SCREW_D) / 2.0,
+            name=f"foot_screw_{col}_through_arm",
+        )
+        .assert_distance(
+            screw,
+            "m05.top_acrylic",
+            min_mm=(DECK_BOLT_HOLE_D - FOOT_SCREW_D) / 2.0,
+            max_mm=(DECK_BOLT_HOLE_D - FOOT_SCREW_D) / 2.0,
+            name=f"foot_screw_{col}_through_deck",
+        )
     )
 
 

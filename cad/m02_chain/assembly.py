@@ -85,7 +85,19 @@ from ..m02_c_channel_singulator.params import LINER_SEAM_PHASE_DEG, PLATE_R_IN, 
 from ..m02_c_channel_singulator.seams import angular_gap_to_span_deg, seam_azimuths, sector_index
 from ..m02_c_channel_singulator.stator.assembly import STATOR_PARTS
 from .design_systems import design_system
-from .joints import brace_foot, brace_head, corner_bracket, foot_bolt, foot_washer, post_seat
+from .joints import (
+    WALL,
+    InsertHole,
+    brace_foot,
+    brace_head,
+    cap_screw,
+    corner_bracket,
+    insert_dims,
+    post_seat,
+    screw_d,
+    washer,
+    washer_dims,
+)
 from .materials import material_of
 from .params import (
     ARM_POST,
@@ -112,16 +124,28 @@ from .params import (
     EXT_SIZE,
     FOOT_BOLT_BRACE_CLEAR,
     FOOT_BOLT_COL,
-    FOOT_BOLT_D,
-    FOOT_BOLT_ENGAGE_MIN,
-    FOOT_BOLT_HEAD_D,
-    FOOT_BOLT_HEAD_H,
+    FOOT_BOLT_ENGAGE_DIAMETERS,
     FOOT_BOLT_HOLE_D,
     FOOT_BOLT_L,
     FOOT_BOLT_SEAT_CLEAR,
-    FOOT_BOLT_WASHER_ID,
-    FOOT_BOLT_WASHER_OD,
-    FOOT_BOLT_WASHER_T,
+    FOOT_BOLT_SIZE,
+    FOOT_BOLT_TYPE,
+    FOOT_INSERT_HOLE_CLEAR,
+    FOOT_INSERT_ROOF_DEG,
+    FOOT_INSERT_SIZE,
+    FOOT_INSERT_TYPE,
+    FOOT_SCREW_ACCESS_D,
+    FOOT_SCREW_ACCESS_L,
+    FOOT_SCREW_COL,
+    FOOT_SCREW_ENGAGE_DIAMETERS,
+    FOOT_SCREW_H,
+    FOOT_SCREW_L,
+    FOOT_SCREW_SIZE,
+    FOOT_SCREW_TYPE,
+    FOOT_SCREW_WASHER_SIZE,
+    FOOT_SCREW_WASHER_TYPE,
+    FOOT_WASHER_SIZE,
+    FOOT_WASHER_TYPE,
     GUARD_H,
     GUARD_HOLE_ROOF_DEG,
     GUARD_INSERT_HOLE_D,
@@ -139,6 +163,7 @@ from .params import (
     GUARD_TOP_Z_LOCAL,
     M03_TURRET_ARM_R,
     M05_AXIS_LOCAL_XY,
+    M05_TOP_CAP_ARM_T,
     M05_TOP_DECK_APERTURE_D,
     M05_TOP_DECK_OD,
     M05_TOP_DECK_T,
@@ -700,8 +725,25 @@ _RAMP_PARTS = (
 )
 
 
+# The bought foot fasteners' dims, off bd_warehouse's tables.
+FOOT_BOLT_D = screw_d(FOOT_BOLT_SIZE, FOOT_BOLT_TYPE)  # 5.0, thread major Ø
+_FOOT_WASHER_OD, _FOOT_WASHER_T = washer_dims(FOOT_WASHER_SIZE, FOOT_WASHER_TYPE)  # 15, 1.4
+FOOT_SCREW_D = screw_d(FOOT_SCREW_SIZE, FOOT_SCREW_TYPE)  # 5.0
+_FOOT_SCREW_WASHER_T = washer_dims(FOOT_SCREW_WASHER_SIZE, FOOT_SCREW_WASHER_TYPE)[1]  # 1.1
+_FOOT_INSERT_HOLE_D, _FOOT_INSERT_L, _FOOT_INSERT_WALL = insert_dims(
+    FOOT_INSERT_SIZE, FOOT_INSERT_TYPE
+)  # 6.5, 9.5, 2.6
+
 # V_3's foot bolt: the foot's (hole Ø, washer-seat Ø).
-_FOOT_BOLT_CUT = (FOOT_BOLT_HOLE_D, FOOT_BOLT_WASHER_OD + 2.0 * FOOT_BOLT_SEAT_CLEAR)
+_FOOT_BOLT_CUT = (FOOT_BOLT_HOLE_D, _FOOT_WASHER_OD + 2.0 * FOOT_BOLT_SEAT_CLEAR)
+# V_5's foot screw: the insert's hole in the foot's underside.
+_FOOT_INSERT_CUT = InsertHole(
+    out=FOOT_SCREW_H,
+    hole_d=_FOOT_INSERT_HOLE_D,
+    depth=_FOOT_INSERT_L + FOOT_INSERT_HOLE_CLEAR,
+    roof_deg=FOOT_INSERT_ROOF_DEG,
+    wall=_FOOT_INSERT_WALL,
+)
 
 
 def _with_foot_bolt(a: Assembly) -> Assembly:
@@ -711,27 +753,24 @@ def _with_foot_bolt(a: Assembly) -> Assembly:
     washer, shank centred in the foot's hole, head clear of the brace.
     That it centres in m05's deck hole and fills V_3's tapped bore is
     the top level's (`cad/assembly.py`)."""
-    from .joints import WALL
-
     col = FOOT_BOLT_COL
-    engage = FOOT_BOLT_L - FOOT_BOLT_WASHER_T - WALL - M05_TOP_DECK_T
-    assert engage >= FOOT_BOLT_ENGAGE_MIN, (
-        f"a {FOOT_BOLT_L} foot bolt engages {engage:.2f} of the column (needs {FOOT_BOLT_ENGAGE_MIN})"
-    )
+    engage = FOOT_BOLT_L - _FOOT_WASHER_T - WALL - M05_TOP_DECK_T
+    engage_min = FOOT_BOLT_ENGAGE_DIAMETERS * FOOT_BOLT_D
+    assert engage >= engage_min, f"a {FOOT_BOLT_L} foot bolt engages {engage:.2f} of the column (needs {engage_min})"
     seat = _foot_pose(col) * Pos(0.0, 0.0, WALL)
     foot, bolt, wsh = f"brace_foot_{col}", f"foot_bolt_{col}", f"foot_washer_{col}"
     gap = (FOOT_BOLT_HOLE_D - FOOT_BOLT_D) / 2.0
     return (
         a.with_part(
             wsh,
-            foot_washer(FOOT_BOLT_WASHER_OD, FOOT_BOLT_WASHER_ID, FOOT_BOLT_WASHER_T),
+            washer(FOOT_WASHER_SIZE, FOOT_WASHER_TYPE),
             location=seat,
             material=material_of(wsh),
         )
         .with_part(
             bolt,
-            foot_bolt(FOOT_BOLT_D, FOOT_BOLT_HEAD_D, FOOT_BOLT_HEAD_H, FOOT_BOLT_L, FOOT_BOLT_WASHER_T),
-            location=seat,
+            cap_screw(FOOT_BOLT_SIZE, FOOT_BOLT_L, FOOT_BOLT_TYPE),
+            location=seat * Pos(0.0, 0.0, _FOOT_WASHER_T),
             material=material_of(bolt),
         )
         .assert_tangent_contact(wsh, foot, name=f"{foot}_washer_on_seat")
@@ -741,6 +780,60 @@ def _with_foot_bolt(a: Assembly) -> Assembly:
         .assert_distance(bolt, foot, min_mm=gap, max_mm=gap, name=f"{bolt}_through_foot")
         .assert_distance(bolt, f"brace_{col}", min_mm=FOOT_BOLT_BRACE_CLEAR, name=f"{bolt}_clears_brace")
         .assert_distance(wsh, f"brace_{col}", min_mm=FOOT_BOLT_BRACE_CLEAR, name=f"{wsh}_clears_brace")
+    )
+
+
+def foot_screw_axis(col: int = FOOT_SCREW_COL) -> Location:
+    """Where V_5's foot screw runs, chain-local: on the foot's azimuth
+    FOOT_SCREW_H out from the column axis, at the deck top, +Z up."""
+    a = math.radians(brace_run(col)[0] + 180.0)
+    return _foot_pose(col) * Pos(FOOT_SCREW_H * math.cos(a), FOOT_SCREW_H * math.sin(a), 0.0)
+
+
+def _with_foot_screw(a: Assembly) -> Assembly:
+    """V_5's foot screw and its washer: up from below m05's top-cap
+    bracket arm (its underside M05_TOP_CAP_ARM_T under the deck) through
+    the arm and the deck into the insert in the foot's underside.
+    Claims within the gantry: head on the washer, shank centred in the
+    insert's hole. The keep-out ``foot_screw_{col}_driver`` is the
+    driver's way up to the head and the screw's own way in, which the
+    top level holds clear of the machine; that the screw centres in the
+    arm's and the deck's holes and that the washer bears on the arm is
+    the top level's too (`cad/assembly.py`)."""
+    col = FOOT_SCREW_COL
+    depth = _FOOT_INSERT_CUT.depth
+    under_arm = -(M05_TOP_DECK_T + M05_TOP_CAP_ARM_T)
+    head_seat = under_arm - _FOOT_SCREW_WASHER_T
+    engage = FOOT_SCREW_L + head_seat
+    engage_min = FOOT_SCREW_ENGAGE_DIAMETERS * FOOT_SCREW_D
+    assert engage_min <= engage <= depth, (
+        f"a {FOOT_SCREW_L} foot screw reaches {engage:.2f} into the foot (needs {engage_min}, the hole is {depth})"
+    )
+    axis = foot_screw_axis(col)
+    foot, screw, wsh = f"brace_foot_{col}", f"foot_screw_{col}", f"foot_screw_washer_{col}"
+    head_h = cap_screw(FOOT_SCREW_SIZE, FOOT_SCREW_L, FOOT_SCREW_TYPE).bounding_box().max.Z
+    corridor = Pos(0.0, 0.0, head_seat - head_h - FOOT_SCREW_ACCESS_L / 2.0) * Cylinder(
+        FOOT_SCREW_ACCESS_D / 2.0, FOOT_SCREW_ACCESS_L
+    )
+    gap = (_FOOT_INSERT_HOLE_D - FOOT_SCREW_D) / 2.0
+    a = a.with_keepout(f"{screw}_driver", axis * corridor)  # pyright: ignore[reportUnknownMemberType]  # cad-khana types the solid as Shape[Unknown]
+    return (
+        a.with_part(
+            wsh,
+            washer(FOOT_SCREW_WASHER_SIZE, FOOT_SCREW_WASHER_TYPE),
+            location=axis * Pos(0.0, 0.0, head_seat),
+            material=material_of(wsh),
+        )
+        .with_part(
+            screw,
+            cap_screw(FOOT_SCREW_SIZE, FOOT_SCREW_L, FOOT_SCREW_TYPE),
+            location=axis * Pos(0.0, 0.0, head_seat) * Rot(180, 0, 0),
+            material=material_of(screw),
+        )
+        .assert_tangent_contact(screw, wsh, name=f"{screw}_head_on_washer")
+        # Centred in the insert's hole: constructed at exactly the
+        # hole's radial clearance, bounded both ways.
+        .assert_distance(screw, foot, min_mm=gap, max_mm=gap, name=f"{screw}_in_insert_hole")
     )
 
 
@@ -809,11 +902,12 @@ def build_gantry() -> Assembly:
                 BRACE_FOOT_START_H[col],
                 flange=(col == 3),
                 bolt=_FOOT_BOLT_CUT if col == FOOT_BOLT_COL else None,
+                insert=_FOOT_INSERT_CUT if col == FOOT_SCREW_COL else None,
             ),
             location=_foot_pose(col),
             **mat(f"brace_foot_{col}"),
         )
-    a = _with_foot_bolt(a)
+    a = _with_foot_screw(_with_foot_bolt(a))
     for name, loc in _bracket_poses(s2, s3).items():
         a = a.with_part(name, corner_bracket(), location=loc, **mat(name))
 
@@ -1140,14 +1234,17 @@ def _post_stub(k: int) -> Part:
 
 def _deck_stub() -> Part:
     """m05's top deck as a plain disc with its central aperture and the
-    hole V_3's foot bolt passes — no post notches, none of m05's other
-    holes. Origin at the deck top on the m05 axis."""
-    x, y = m05_outer_vertex_local_xy(FOOT_BOLT_COL)
+    holes V_3's foot bolt and V_5's foot screw pass — no post notches,
+    none of m05's other holes. Origin at the deck top on the m05 axis."""
+    bx, by = m05_outer_vertex_local_xy(FOOT_BOLT_COL)
+    s = foot_screw_axis().position
+    hole = Cylinder(FOOT_BOLT_HOLE_D / 2.0, M05_TOP_DECK_T + 2.0)
+    ax, ay = M05_AXIS_LOCAL_XY
     return Pos(0.0, 0.0, -M05_TOP_DECK_T / 2.0) * (
         Cylinder(M05_TOP_DECK_OD / 2.0, M05_TOP_DECK_T)
         - Cylinder(M05_TOP_DECK_APERTURE_D / 2.0, M05_TOP_DECK_T + 2.0)
-        - Pos(x - M05_AXIS_LOCAL_XY[0], y - M05_AXIS_LOCAL_XY[1], 0.0)
-        * Cylinder(FOOT_BOLT_HOLE_D / 2.0, M05_TOP_DECK_T + 2.0)
+        - Pos(bx - ax, by - ay, 0.0) * hole
+        - Pos(s.X - ax, s.Y - ay, 0.0) * hole
     )
 
 
@@ -1210,6 +1307,12 @@ def build_chain_standalone(schema: str = DEFAULT_SCHEMA) -> Assembly:
         min_mm=gap,
         max_mm=gap,
         name=f"foot_bolt_{FOOT_BOLT_COL}_through_deck_stub",
+    ).assert_distance(
+        f"gantry.foot_screw_{FOOT_SCREW_COL}",
+        "deck",
+        min_mm=gap,
+        max_mm=gap,
+        name=f"foot_screw_{FOOT_SCREW_COL}_through_deck_stub",
     )
     a = a.assert_no_interference_between(_STUBS, _RAMP_PARTS).assert_no_interference_between(_STUBS, "gantry")
     for s in STAGES:

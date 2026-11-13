@@ -37,9 +37,11 @@ split by whether a standard 90° 2020 bracket fits the geometry:
   V_3 / V_5, rising toward V_4; flat on the deck, nothing faces down.
   V_3's runs over its column axis with a flange behind; V_5's starts
   clear of the post and its vertex bracket (`params.py`). V_3's is
-  bolted down its column's axis (`foot_bolt` / `foot_washer`, bought
-  envelopes) into the column's tapped bore, the washer in a seat cut
-  through the block to the flange.
+  bolted down its column's axis into the column's tapped bore, the
+  washer in a seat cut through the block to the flange; V_5's takes a
+  heat-set insert in its underside for a screw up through m05's
+  bracket arm and deck (`InsertHole`). The screws and washers are
+  bd_warehouse's (`cap_screw`, `washer`), bought.
 
 Frames (all +Z up, chain axes):
     post_seat    origin = column axis at the column's END face; the
@@ -61,9 +63,15 @@ brace's own prism beyond the stop, so the fit is exact.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
+from functools import cache
+from typing import cast
 
+from bd_warehouse.fastener import HeatSetNut, PlainWasher, SocketHeadCapScrew
 from build123d import (
+    Align,
     Box,
+    Cone,
     Cylinder,
     Keep,
     Part,
@@ -99,6 +107,21 @@ COLLAR_OD = EXT_SIZE + 2.0 * WALL                                  # 32
 CHANNEL_W = EXT_SIZE + 2.0 * WALL                                  # 32
 BRACE_ENGAGE = 30.0              # channel length past the stop, horizontal
 # fmt: on
+
+
+@dataclass(frozen=True)
+class InsertHole:
+    """A heat-set insert's blind hole up from a foot's deck face:
+    `out` along the foot's azimuth from the column axis, `hole_d` wide,
+    `depth` deep to where its cone roof (`roof_deg` from vertical)
+    starts, with at least `wall` of the foot round it (the insert
+    maker's least material thickness)."""
+
+    out: float
+    hole_d: float
+    depth: float
+    roof_deg: float
+    wall: float
 
 
 # --- Parts ---------------------------------------------------------------
@@ -202,6 +225,7 @@ def brace_foot(
     start_h: float,
     flange: bool,
     bolt: tuple[float, float] | None = None,
+    insert: InsertHole | None = None,
 ) -> Part:
     """Block on the deck from `start_h` out along the azimuth with a
     channel for a brace rising at `el_deg`, stopped `stop_h` out.
@@ -213,7 +237,12 @@ def brace_foot(
     axis: a clearance hole through the flange, and a washer seat cut
     down through the block to the flange's top face (z = WALL), so the
     washer bears on the flange. Printed deck face down, the seat's floor
-    faces up and its walls are vertical."""
+    faces up and its walls are vertical.
+
+    `insert` takes a heat-set insert from below (V_5, screwed up
+    through the deck): a blind hole up from the deck face on the
+    azimuth. Printed deck face down, its cone roof is the only face
+    over the hole, steeper than the overhang limit."""
     s_out = stop_h + BRACE_ENGAGE
     t, hd = math.tan(math.radians(el_deg)), _half_diag(el_deg)
     block = _vertical_strip(
@@ -247,27 +276,85 @@ def brace_foot(
             - Pos(0.0, 0.0, 0.0) * Cylinder(hole_d / 2.0, 4.0 * WALL)
             - Pos(0.0, 0.0, WALL + h / 2.0) * Cylinder(seat_d / 2.0, h)
         )
+    if insert is not None:
+        r = insert.hole_d / 2.0
+        roof_h = r / math.tan(math.radians(insert.roof_deg))
+        assert start_h + r + insert.wall <= insert.out <= s_out - r - insert.wall, (
+            f"insert hole {insert.out} out leaves less than {insert.wall} to the block's ends ({start_h}, {s_out})"
+        )
+        floor_z = insert.out * t - hd  # the channel floor over the hole's axis
+        assert insert.depth + roof_h + insert.wall <= floor_z, (
+            f"insert hole {insert.depth} + roof {roof_h:.2f} leaves less than {insert.wall} "
+            f"under the channel floor at {floor_z:.2f}"
+        )
+        ang = math.radians(az_deg)
+        at = Pos(insert.out * math.cos(ang), insert.out * math.sin(ang), 0.0)
+        hole = Pos(0.0, 0.0, insert.depth / 2.0 - 1.0) * Cylinder(r, insert.depth + 2.0)
+        roof = Pos(0.0, 0.0, insert.depth) * Cone(r, 0.0, roof_h, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        foot = foot - at * (hole + roof)
     return foot
 
 
-def foot_bolt(
-    d: float,
-    head_d: float,
-    head_h: float,
-    length: float,
-    washer_t: float,
-) -> Part:
-    """Socket-head cap screw envelope (bought), z = 0 the face its
-    washer stands on: head on the washer, shank `length` down from the
-    head's underside."""
-    head = Pos(0.0, 0.0, washer_t + head_h / 2.0) * Cylinder(head_d / 2.0, head_h)
-    shank = Pos(0.0, 0.0, washer_t - length / 2.0) * Cylinder(d / 2.0, length)
-    return head + shank
+def cap_screw(size: str, length: float, fastener_type: str) -> Part:
+    """A socket-head cap screw (bought) on its own axis, z = 0 the
+    head's underside: head up +Z, shank `length` down −Z —
+    bd_warehouse's body, fused with a thread-major-Ø cylinder the
+    whole shank's length. Its simple shank is drawn under the thread's
+    major Ø; the cylinder is the thread's outer envelope, which the
+    hole claims measure. Bought, not inspected."""
+    screw = _cap_screw(size, length, fastener_type)
+    shank = Pos(0.0, 0.0, -length / 2.0) * Cylinder(screw.thread_diameter / 2.0, length)
+    body = screw + shank
+    assert len(body.solids()) == 1, f"{size}×{length} screw did not fuse into one body"
+    return body  # pyright: ignore[reportReturnType]  # build123d types a boolean as Compound | Wire
 
 
-def foot_washer(od: float, id_: float, t: float) -> Part:
-    """Plain washer (bought), standing on z = 0."""
-    return Pos(0.0, 0.0, t / 2.0) * (Cylinder(od / 2.0, t) - Cylinder(id_ / 2.0, 2.0 * t))
+def washer(size: str, fastener_type: str) -> Part:
+    """A plain washer (bought), standing on z = 0 — bd_warehouse's body."""
+    return _washer(size, fastener_type)
+
+
+@cache
+def _cap_screw(size: str, length: float, fastener_type: str) -> SocketHeadCapScrew:
+    return SocketHeadCapScrew(size=size, length=length, fastener_type=fastener_type, simple=True)  # pyright: ignore[reportArgumentType]
+
+
+@cache
+def _washer(size: str, fastener_type: str) -> PlainWasher:
+    return PlainWasher(size=size, fastener_type=fastener_type)  # pyright: ignore[reportArgumentType]
+
+
+@cache
+def _insert(size: str, fastener_type: str) -> HeatSetNut:
+    # bd_warehouse's Literal names two of its table's five makers; the table is what it reads.
+    return HeatSetNut(size=size, fastener_type=fastener_type, simple=True)  # pyright: ignore[reportArgumentType]
+
+
+def _table(part: SocketHeadCapScrew | PlainWasher | HeatSetNut, size: str, column: str) -> float:
+    """One figure from a bd_warehouse fastener table: ``column`` of the
+    part's own type, for ``size`` (keys compared stripped, as some
+    headers carry a trailing space)."""
+    table = cast("dict[str, dict[str, str]]", part.fastener_data)  # bd_warehouse leaves the table untyped
+    row = {k.strip(): v for k, v in table[size].items()}
+    return float(row[f"{part.fastener_type}:{column}"])
+
+
+def screw_d(size: str, fastener_type: str) -> float:
+    """A cap screw's thread major Ø."""
+    return _cap_screw(size, 10.0, fastener_type).thread_diameter
+
+
+def washer_dims(size: str, fastener_type: str) -> tuple[float, float]:
+    """A washer's (outer Ø, thickness), off its table."""
+    w = _washer(size, fastener_type)
+    return _table(w, size, "d2"), _table(w, size, "h")
+
+
+def insert_dims(size: str, fastener_type: str) -> tuple[float, float, float]:
+    """A heat-set insert's (maker's recommended hole Ø, length, least
+    material thickness round it)."""
+    n = _insert(size, fastener_type)
+    return _table(n, size, "dc"), n.nut_thickness, _table(n, size, "material_thickness")
 
 
 def brace_foot_wedge_edges(

@@ -56,9 +56,11 @@ ROLE_OF: dict[str, Role | None] = {
     **dict.fromkeys(_GANTRY + _BRACKETS, Role.PRIMARY_STRUCTURE),
     **dict.fromkeys(_PRINTED_JOINTS, Role.SECONDARY_STRUCTURE),
     "load_ramp":    Role.SECONDARY_STRUCTURE,
-    # V_3's foot bolt and washer — bought hardware, outside the palette.
+    # The foot fasteners — bought hardware, outside the palette.
     "foot_bolt_3": None,
     "foot_washer_3": None,
+    "foot_screw_5": None,
+    "foot_screw_washer_5": None,
     # Bought sensor envelopes, outside the palette.
     "load_beam_emitter": None,
     "load_beam_receiver": None,
@@ -80,6 +82,8 @@ MODULE_OF: dict[str, Module | None] = {
     "load_ramp":    Module.SINGULATOR,
     "foot_bolt_3": None,
     "foot_washer_3": None,
+    "foot_screw_5": None,
+    "foot_screw_washer_5": None,
     "load_beam_emitter": None,
     "load_beam_receiver": None,
     "load_beam_guard": Module.SINGULATOR,

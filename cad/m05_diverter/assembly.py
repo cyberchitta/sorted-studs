@@ -293,6 +293,14 @@ DECK_BOLT_PEER_CORNERS = (3,)
 # 2026-10-17); at V4 every arm hole is clear, and the same choice keeps
 # one rule.
 TOP_CAP_BOLT_HOLE = {4: (-60.0, 0), 5: (-60.0, 0)}
+# Deck holes for a composing peer's M5 screw up through a post vertex's
+# top-cap bracket arm, by name: (vertex, arm azimuth, hole) as above.
+# m02's `brace_foot_5` is screwed down through the +60° arm's outer
+# hole, which lies under it on its centreline, into an insert in the
+# foot (`m02_chain/params.py` FOOT_SCREW_*); the chain owns the screw
+# and the tower cuts the hole. Same clearance and edge distances as the
+# corner bolts.
+DECK_PEER_ARM_HOLES = {"brace_foot_5": (5, 60.0, 1)}
 
 # Edge distance of a hole in the acrylic, to the rim, the aperture or
 # another hole: a hole near an edge is where cast acrylic cracks. The
@@ -452,25 +460,35 @@ def corner_bolt_xy(posts: dict[int, float]) -> dict[int, tuple[float, float]]:
     out = {}
     for k in range(6):
         if k in posts:
-            az, n = TOP_CAP_BOLT_HOLE[k]
-            bx = OUTER_BRACKET_ARM_INNER + OUTER_BRACKET_BOLT_FROM_END + n * OUTER_BRACKET_BOLT_SPACING
-            p = (
-                _post_vertex_pose(k, 0.0) * Pos(bx * math.cos(math.radians(az)), bx * math.sin(math.radians(az)), 0.0)
-            ).position
-            out[k] = (p.X, p.Y)
+            out[k] = top_cap_arm_hole_xy(k, *TOP_CAP_BOLT_HOLE[k])
         else:
             v = math.radians((k + 0.5) * 60.0)
             out[k] = (R_VERT_OUTER * math.cos(v), R_VERT_OUTER * math.sin(v))
     return out
 
 
+def top_cap_arm_hole_xy(k: int, az: float, n: int) -> tuple[float, float]:
+    """(x, y) of a hole in post vertex k's top-cap bracket, in the tower
+    frame: on the arm at ``az`` in the bracket's frame (0 the radial
+    arm, ±60 the hex-edge arms), hole ``n`` (0 the inner)."""
+    bx = OUTER_BRACKET_ARM_INNER + OUTER_BRACKET_BOLT_FROM_END + n * OUTER_BRACKET_BOLT_SPACING
+    p = (
+        _post_vertex_pose(k, 0.0) * Pos(bx * math.cos(math.radians(az)), bx * math.sin(math.radians(az)), 0.0)
+    ).position
+    return (p.X, p.Y)
+
+
 def deck_fastener_holes(posts: dict[int, float]) -> dict[str, tuple[float, float, float]]:
     """Every fastener's clearance hole in the deck, by name, as
-    (x, y, Ø): the ceiling sleeve's M3 screws (`sleeve_{i}`) and the
-    six corner M5 bolts (`corner_{k}`)."""
+    (x, y, Ø): the ceiling sleeve's M3 screws (`sleeve_{i}`), the six
+    corner M5 bolts (`corner_{k}`) and the peers' screws up through a
+    post vertex's bracket arm (`peer_{name}`, `DECK_PEER_ARM_HOLES`)."""
     holes = {f"sleeve_{i}": (x, y, DECK_HOLE_D) for i, (x, y) in enumerate(sleeve_screw_xy())}
     for k, (x, y) in corner_bolt_xy(posts).items():
         holes[f"corner_{k}"] = (x, y, DECK_BOLT_HOLE_D)
+    for name, (k, az, n) in DECK_PEER_ARM_HOLES.items():
+        if k in posts:
+            holes[f"peer_{name}"] = (*top_cap_arm_hole_xy(k, az, n), DECK_BOLT_HOLE_D)
     return holes
 
 

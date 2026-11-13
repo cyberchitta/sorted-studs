@@ -16,9 +16,11 @@ MATERIAL_OF: dict[str, str | None] = {
     # Printed joints (`joints.py`).
     **dict.fromkeys(("s1_post_seat", "s3_post_seat", "brace_head", "brace_foot_3", "brace_foot_5"), "pla_matte"),
     "load_ramp":    "pla_matte",
-    # V_3's foot bolt and washer (bought steel).
+    # V_3's foot bolt and washer, V_5's foot screw and washer (bought steel).
     "foot_bolt_3": "steel",
     "foot_washer_3": "steel",
+    "foot_screw_5": "steel",
+    "foot_screw_washer_5": "steel",
     # LOAD beam-break halves (bought sensor envelopes) — left to the default.
     "load_beam_emitter": None,
     "load_beam_receiver": None,

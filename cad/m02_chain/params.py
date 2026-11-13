@@ -625,31 +625,68 @@ BRACE_FOOT_START_H = {3: 0.0, 5: 15.0}
 # V_3's foot is bolted down (owner 2026-10-17): one M5 socket-head cap
 # screw (ISO 4762) on an ISO 7093 wide washer, down the column axis
 # through the foot's flange and m05's deck into V_3's tapped centre bore
-# — it clamps the foot and the deck to the column together. Bought;
-# cheap envelopes (head and washer cylinders, shank at the thread's
-# major Ø). The same M5 family as m05's corner bolts
-# (`m05_diverter/assembly.py` DECK_BOLT_*), kept here so the chain
-# builds standalone; the top level's claims that this shank fills the
-# column's tapped bore and centres in the deck's hole are what catch a
-# mismatch. The foot's hole, its washer seat, the deck stand-in's hole
-# and the length check derive from these.
+# — it clamps the foot and the deck to the column together. Bought,
+# from bd_warehouse's tables (`joints.py` reads every dimension off
+# them) — a substitute is a change here. The same M5 family as m05's
+# corner bolts (`m05_diverter/assembly.py` DECK_BOLT_*), kept here so
+# the chain builds standalone; the top level's claims that this shank
+# fills the column's tapped bore and centres in the deck's hole are
+# what catch a mismatch. The foot's hole, its washer seat, the deck
+# stand-in's hole and the length check derive from these.
 FOOT_BOLT_COL = 3
-FOOT_BOLT_D = 5.0             # M5 thread major Ø
-FOOT_BOLT_HEAD_D = 8.5        # ISO 4762 M5 dk
-FOOT_BOLT_HEAD_H = 5.0        # ISO 4762 M5 k
+FOOT_BOLT_SIZE = "M5-0.8"     # ISO 4762 socket-head cap screw: thread Ø → the holes; head on the washer
+FOOT_BOLT_TYPE = "iso4762"
 FOOT_BOLT_L = 25.0            # a stock size
-FOOT_BOLT_WASHER_OD = 15.0    # ISO 7093 M5 d2
-FOOT_BOLT_WASHER_ID = 5.3     # ISO 7093 M5 d1
-FOOT_BOLT_WASHER_T = 1.2      # ISO 7093 M5 h
+FOOT_WASHER_SIZE = "M5"       # wide washer: d2 → the foot's washer seat
+FOOT_WASHER_TYPE = "iso7093"
 FOOT_BOLT_HOLE_D = 5.5        # ISO 273 medium clearance, in the foot and in m05's deck
 # Radial room round the washer in the foot's seat, a counterbore down
 # to the flange's top face through the block that rises over the axis.
 FOOT_BOLT_SEAT_CLEAR = 1.0
-# Thread engaged in the column's tapped bore, at least (steel into
-# aluminium, 1.5 Ø).
-FOOT_BOLT_ENGAGE_MIN = 1.5 * FOOT_BOLT_D
+# Thread engaged in the column's tapped bore, at least, in thread
+# diameters (steel into aluminium).
+FOOT_BOLT_ENGAGE_DIAMETERS = 1.5
 # Floor on the head's gap to the brace it sits beside.
 FOOT_BOLT_BRACE_CLEAR = 5.0
+
+# V_5's foot is screwed down (2026-11-13; the owner left the fastener
+# choices to the session on 2026-11-09). V_5 stands on through the deck,
+# so there is no column end under the foot to tap. The brace V_4 → V_5
+# runs along the hex edge, so m05's top-cap vertex bracket's +60° arm
+# (`m05_diverter/outer_vertex_bracket`) lies under the foot on its
+# centreline, with its two unused holes 32 and 52 out from V_5's axis
+# (probed 2026-11-13). Both fall under the brace's channel, so a bolt
+# head-down from above would stand in the brace. The screw goes up from
+# below instead: an ISO 4762 M5 on an ISO 7089 washer under the arm, up
+# through the arm's outer hole and the deck into a brass heat-set insert
+# pressed into the foot's underside. The outer hole has the foot's
+# deeper material over it (33.3 to the channel floor). m05 cuts the deck
+# hole (`m05_diverter/assembly.py` DECK_PEER_ARM_HOLES). The two mirrors
+# below build the chain standalone; the top level's claims that the
+# screw centres in the arm's hole and the deck's hole and that its
+# washer bears on the arm are what catch drift in them. Nothing lies
+# under the hole for 200 mm (Ø10, probed 2026-11-13), so the screw goes
+# in, and is driven, straight up from below.
+FOOT_SCREW_COL = 5
+FOOT_SCREW_H = 52.0           # mirror: the arm's outer hole out from V_5's axis (bracket HOR_INNER_OFFSET + BOLT_FROM_EXT_END + BOLT_SPACING)
+M05_TOP_CAP_ARM_T = 6.0       # mirror: the bracket's arm thickness (PLATE_T), under the deck
+FOOT_SCREW_SIZE = "M5-0.8"    # ISO 4762 socket-head cap screw
+FOOT_SCREW_TYPE = "iso4762"
+FOOT_SCREW_L = 25.0           # a stock size
+FOOT_SCREW_WASHER_SIZE = "M5" # plain washer under the arm
+FOOT_SCREW_WASHER_TYPE = "iso7089"
+FOOT_INSERT_SIZE = "M5-0.8-9.5"  # brass heat-set insert: length → the hole's least depth; recommended hole Ø (dc) → the hole
+FOOT_INSERT_TYPE = "CNCKitchen"
+FOOT_INSERT_HOLE_CLEAR = 1.0  # the hole's depth past the insert, for displaced melt
+FOOT_INSERT_ROOF_DEG = 40.0   # the hole's cone roof, degrees from vertical — under FDM's 45° overhang (printed deck face down)
+# Thread engaged in the insert, at least, in thread diameters.
+FOOT_SCREW_ENGAGE_DIAMETERS = 1.0
+# The driver's way up to the head, and the screw's own way in: Ø10
+# takes the Ø8.72 head; 60 is a stubby driver's reach, as for the
+# liner's free-end screws (`m02_c_channel_singulator/params.py`
+# ARC_SCREW_ACCESS_*). Held against the whole machine in `cad/assembly.py`.
+FOOT_SCREW_ACCESS_D = 10.0
+FOOT_SCREW_ACCESS_L = 60.0
 
 
 def brace_run(col: int) -> tuple[float, float, float]:
