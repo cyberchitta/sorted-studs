@@ -12,12 +12,10 @@ The repository is in a **second CAD pass** — three modules (singulator, scanne
 
 - `README.md` — Public-facing: the mechanical rig as designed, repo layout,
   setup. Describes only what is in the repo; the long-term system lives below.
-  (No `docs/` — the aspirational module specs moved to `_notes/specs/`
-  on 2026-07-21; accurate ones get written back per module as designs settle.)
+  (No `docs/` yet — accurate module specs get written back per module as
+  designs settle.)
 - `cad/` — Build123d / cad-khana assemblies. One directory per module under
   active CAD (`m02_c_channel_singulator`, `m03_scanner`, `m05_diverter`).
-  Each has its own `_notes/state/<module>.md` tracking the live
-  design state — see `_notes/` below.
   Top-level `cad/assembly.py` runs cross-module assertions.
   `cad/CLAUDE.md` documents the assembly decomposition conventions.
 - `subsite/` — Build-in-public eleventy site (bun-managed). Edits stay
@@ -49,9 +47,8 @@ taking the Mac's role without changing the cameras.
 
 ### Module Map
 
-Status tiers: **Design** = `_notes/specs/` draft only; **CAD** = `cad/mNN_*/`
-assembly in progress; **Built** = physically fabricated. Treat everything in
-`_notes/specs/` as aspirational until rewritten — that is why it left `docs/`.
+Status tiers: **Design** = draft spec only, aspirational until rewritten;
+**CAD** = `cad/mNN_*/` assembly in progress; **Built** = physically fabricated.
 
 | #   | Module                       | Status |
 | --- | ---------------------------- | ------ |
@@ -67,7 +64,7 @@ assembly in progress; **Built** = physically fabricated. Treat everything in
 
 The C-channel singulator integrates the bulk-input hopper into its own
 extended-wall lid; separate hopper variants (drum feeder, vibrating hopper)
-are kept in `_notes/specs/` as design archive only.
+were drafted and set aside.
 
 ### Key Design Decisions
 
@@ -79,8 +76,7 @@ Pairwise lens-axis separation is 109.47° — provably the most informative
 sorters that rely on a single top-down view. An earlier mirrors-and-one-camera
 topology at the same four vertex positions was abandoned on 2026-05-04, when a
 render from the camera's own position showed the two lower mirrors hidden
-behind the platform edges, with no line of sight to them from the camera; see
-`_notes/decisions/m03-cameras.md`.
+behind the platform edges, with no line of sight to them from the camera.
 
 **Singulator (Module 2):** Cylindrical C-channel (spinning faceted rotor
 inside a fixed V-trough) with bricks riding the outer wall and falling off
@@ -91,8 +87,7 @@ flat V-channel. Extended-wall variant integrates the bulk-input hopper.
 basket rings around a central rotating column with per-floor ramp + trap.
 6 through-columns at inner + outer hex vertices, off-axis motor driving a
 ring gear on the base column's bottom collar. Compact vertical footprint;
-scales by stacking floors. Architecture committed; per-sub-assembly state
-in `_notes/state/m05-diverter.md`.
+scales by stacking floors. Architecture committed.
 
 **Classification (Module 4):** Two-stage model — separate part shape from
 color to avoid combinatorial explosion. ConvNeXt V2 Tiny backbone; metric
@@ -141,38 +136,12 @@ A new table of constants with aligned comments gets its own `# fmt: off` / `# fm
 
 ## Working in this repo
 
-- **Working notes — `_notes/`.** A symlink to a private `working-notes` repo,
-  gitignored here. Organised by **genre, not by source path** — one folder per
-  kind, module as a filename prefix, depth 2 (flattened 2026-07-21 from a
-  source-tree mirror):
-
-  - `_notes/worklist.md` — index; says which file to open, holds no work itself
-  - `_notes/state/<module>.md` — per-module live design state (`m03-scanner`,
-    `m05-ramp-mechanism`, `cad-top-level`, `subsite`, …)
-  - `_notes/decisions/<module>-<topic>.md` — durable rationale; stable paths,
-    cited from `params.py` docstrings
-  - `_notes/specs/<module>-<name>.md` — the former `docs/` module specs.
-    **Aspirational, not descriptive** — they changed faster than the design
-    and are not a source of truth; check against `state/` and the CAD
-  - `_notes/backlog/<module>.md` — prospective features
-  - `_notes/handoff/<topic>.md` — active task state
-  - `_notes/archive/<module>-<topic>.md` — closed; `archive/README.md` has the gate
-  - `_notes/lessons.md` — staging; drains to `cad/CLAUDE.md`, then to cad-khana
-  - `_notes/explorers/*.html` — standalone three.js geometry explorers
-
-  Invisible to the `Grep`/`Glob` tools (global `CLAUDE.md` has the `rg` forms).
-  Start at `_notes/worklist.md`. Write new notes into `_notes/`, never beside
-  the source.
-
 - **CAD changes.** Read `cad/CLAUDE.md` before editing any assembly. Run
   `.venv/bin/khana check <path>/assembly.py` on the touched sub-assembly and
-  the enclosing top-level after any geometry change. Each module's
-  `_notes/state/<module>.md` is the live design state — update it in
-  the same slice as the geometry change.
+  the enclosing top-level after any geometry change.
 - **Subsite changes.** Edits stay uncommitted until the user signals
   "ready to publish." Publishing happens via a dedicated `live` branch
-  (orphan, no CAD history), independent of `main` — see
-  `_notes/state/subsite.md` for the branch topology and publish recipe.
+  (orphan, no CAD history), independent of `main`.
 - **Commits.** Write the message straight into git (heredoc on stdin),
   with a pathspec on `git commit`. See the global `CLAUDE.md` — this repo
   has no local exception.
